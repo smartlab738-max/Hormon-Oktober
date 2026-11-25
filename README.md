@@ -1,41 +1,34 @@
-# Dashboard BMS Hormon-Oktober — Penyimpanan JSON di GitHub
+# Hormon-Oktober + Lapi Engineering — Autosave aman tanpa input PAT di website
 
-Website: https://smartlab738-max.github.io/Hormon-Oktober/  
-Repository: https://github.com/smartlab738-max/Hormon-Oktober
+**Repository tetap:** `smartlab738-max/Hormon-Oktober` (`main`).
 
-## Isi paket
+Paket dikembangkan dari ZIP `Hormon-Oktober-main.zip` dan `Grafik_Lapi_2_Engineering_FULL.zip`. BMS lama tidak diganti oleh template baru: kode dashboard BMS tetap menjadi `index.html` pada root; dashboard Engineering Lapi ditambahkan ke folder `lapi/`.
 
-```text
-Hormon-Oktober/
-├── index.html
-└── bms-data/
-    ├── 2026-09.json
-    └── 2026-10.json
-```
+## Situs setelah dipublikasikan
 
-`index.html` tidak lagi menanam angka meter dari PDF. Data awal 13 panel berasal dari 13 PDF BMS yang dilampirkan (30 September – 31 Oktober 2026). 
-JSON dibagi per bulan: setiap `panels.<kode_DPM>.<timestamp>` menyimpan `[Vavg, Iavg, Ptot, Edel, Freq, PF]`.
+- **BMS Hormon**: `https://smartlab738-max.github.io/Hormon-Oktober/`
+- **Lapi Engineering**: `https://smartlab738-max.github.io/Hormon-Oktober/lapi/`
+- **BMS JSON per bulan**: `bms-data/2026-09.json`, `2026-10.json`, `2026-11.json`, dst.
+- **Lapi JSON**: `lapi/rekap-data/rekap-listrik.json`
 
-## Cara mengunggah
+## Perubahan untuk autosave
 
-1. **Backup terlebih dahulu** `index.html` dan semua isi `bms-data/` yang telah ada di GitHub. JANGAN timpa file JSON online yang sudah berisi hasil impor baru dengan versi contoh ini.
-2. Di repository `smartlab738-max/Hormon-Oktober` branch `main`, ganti `index.html` dengan file dari paket ini.
-3. Jika folder `bms-data` **belum ada**, upload `bms-data/2026-09.json` dan `bms-data/2026-10.json` (buat folder lewat menu Add file → Create new file, nama `bms-data/2026-09.json`, atau upload folder via drag-drop).
-4. Jika folder sudah ada, cek file bulan yang telah tersedia. Pertahankan data aktual dan hanya upload bulan yang belum ada; jangan overwrite tanpa menggabungkan data.
-5. Commit perubahan, buka situs dan tekan Ctrl+Shift+R. Grafik Harian akan membaca JSON bulan terpilih, Grafik Bulanan membaca file tahun terpilih.
+1. Form input token GitHub pada frontend BMS telah dihapus. Nama repository dan path sudah tetap dalam Worker.
+2. Backend Cloudflare Worker menaruh PAT hanya pada **Secret** `GITHUB_TOKEN`, bukan di HTML/JS publik.
+3. Masuk dengan kata sandi editor **sekali per sesi** (maksimum 30 hari di browser yang sama). Sesi bisa dibatalkan dengan Keluar.
+4. **BMS:** setelah impor PDF/restore, edit per panel+timestamp disimpan sebagai draf IndexedDB dan dikirim otomatis sekitar **12 detik** setelah perubahan terakhir. Terdapat tombol Simpan Sekarang.
+5. **Lapi:** editor per jam, impor Excel, grafik kontinu dan tren per jam tetap tersedia, beserta autosave setelah perubahan dengan jeda sekitar **15 detik**.
+6. Backend BMS memakai *per-reading change operations*, menolak konflik (409), bukan menimpa seluruh arsip bulanan. Backend Lapi memakai validasi SHA untuk satu file besar.
+7. Browser menampilkan status tersimpan/gagal. Jika offline atau login berakhir, draf lokal tidak langsung dibuang.
 
-## Menambah PDF bulan depan
+**Hal yang perlu dilakukan satu kali:** deploy Cloudflare Worker, simpan tiga Secret di Cloudflare, set URL Worker pada `storage-config.js` (alamat URL publik Worker bukan credential), lalu upload kode. Tidak perlu mengisi repo/path/PAT di UI setiap kali memakai dashboard.
 
-- Pilih PDF (satu atau banyak file). Dashboard mendeteksi panel, tanggal, bulan, dan tahun dari timestamp PDF, bukan header bulan.
-- Data yang diimpor langsung diperlihatkan dan sementara dicadangkan di browser (IndexedDB).
-- Tekan **Simpan ke GitHub** agar JSON bulan tersebut dibuat/diperbarui di repository, misalnya `bms-data/2026-11.json` atau `bms-data/2027-01.json`.
-- Simpan ke GitHub memerlukan fine-grained PAT khusus repository `Hormon-Oktober`, **Contents: Read and write**. Token dimasukkan di halaman admin untuk sesi saat ini; jangan pernah masukkan token di HTML, JSON, commit, atau chat.
-- GitHub Pages tidak menyediakan database server atau tulis otomatis tanpa autentikasi. File JSON di repo adalah sumber data, bukan database SQL. Isi JSON bersifat publik jika repo publik.
+**Jangan menggunakan PAT yang sudah pernah dikirim di percakapan.** Revoke token tersebut dan buat token baru yang izin aksesnya hanya untuk repository yang diperlukan.
 
-## Rumus & kelengkapan
+## Mulai pemasangan
 
-Pemakaian harian = Edel jam terakhir − Edel jam pertama **pada tanggal yang sama**. Hari lengkap perlu data Edel 00:00 dan 23:00 serta 24 jam valid, tanpa delta negatif. Grafik Bulanan menjumlah hari lengkap. Jika bulan belum penuh, grafik dapat menampilkan *subtotal sementara*, dan tabel menandainya sebagai belum lengkap; data kosong bukan nol.
+Baca [docs/PANDUAN_SETUP_AUTOSAVE.md](docs/PANDUAN_SETUP_AUTOSAVE.md). Simpan backup database live sebelum mengunggah. Jangan sembarang overwrite folder `bms-data/` atau `lapi/rekap-data/` dari ZIP karena file GitHub aktif mungkin memuat koreksi yang lebih baru.
 
-## Pengujian lokal
+## Status pengujian
 
-Karena browser memblokir `fetch()` file lokal via `file://`, lihat hasilnya dari GitHub Pages atau jalankan server statis di folder paket: `python -m http.server 8000`, kemudian buka `http://localhost:8000/`. Pada localhost dashboard dapat membaca JSON, tetapi tombol Simpan ke GitHub tetap memerlukan token.
+Lihat `docs/HASIL_PENGUJIAN.md`. Worker diuji dengan **mock GitHub API** untuk create/update/duplicate/konflik; JavaScript lolos pemeriksaan sintaks dan fungsi antrean edit diuji terisolasi. **Belum terpasang pada akun Cloudflare/GitHub live dan belum diuji sinkronisasi internet sungguhan.** Browser headless pada sesi pengujian ini diblokir oleh kebijakan administrator, jadi pengujian end-to-end UI belum dapat diklaim.

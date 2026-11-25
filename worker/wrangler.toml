@@ -1,0 +1,6 @@
+name = "hormon-oktober-autosave"
+main = "worker.js"
+compatibility_date = "2026-11-25"
+workers_dev = true
+# SECRET names: GITHUB_TOKEN, EDITOR_PASSWORD, SESSION_SECRET.
+# Do not put secret values in wrangler.toml or GitHub.
